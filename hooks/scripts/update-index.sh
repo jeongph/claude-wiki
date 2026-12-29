@@ -43,6 +43,17 @@ for legacy in index INDEX; do
   fi
 done
 
+# 표의 칸 구분자와 겹치지 않게 |를 이스케이프한다. 이미 이스케이프한 것은 그대로 둔다.
+cell() {
+  local s=$1
+  s=${s//\\|/|}
+  s=${s//|/\\|}
+  printf '%s' "$s"
+}
+
+# 편집이 잇달아 일어나 훅이 겹쳐도 쓰다 만 목차가 남지 않도록 임시 파일에 쓴 뒤 바꾼다.
+TMP="$OUT.tmp.$$"
+trap 'rm -f "$TMP"' EXIT
 {
   echo "---"; echo "type: Index"; echo "title: OKF 노드 지도"; echo "---"; echo
   echo "# OKF 노드 지도"; echo
@@ -51,9 +62,14 @@ done
     [ -f "$f" ] || continue
     name=$(basename "$f" .md)
     [ "$name" = "_INDEX" ] && continue
-    type=$(field type "$f")
-    desc=$(field description "$f")
+    # /wiki-ingest가 쓰는 변경 이력. frontmatter가 있는 log.md는 사용자가 만든 노드로 본다.
+    [ "$name" = "log" ] && ! head -1 "$f" | grep -q '^---' && continue
+    # wiki-enrichment 양식은 type 뒤에 YAML 주석(# Product | Infra | …)을 단다.
+    type=$(field type "$f" | sed -E 's/[[:space:]]+#.*$//')
+    type=$(cell "$type")
+    desc=$(cell "$(field description "$f")")
     echo "| [$name](./$name.md) | ${type:--} | ${desc:--} |"
   done
-} > "$OUT"
+} > "$TMP"
+mv "$TMP" "$OUT"
 echo "index 갱신: $OUT"

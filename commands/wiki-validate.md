@@ -5,7 +5,7 @@ allowed-tools: [Bash]
 
 # OKF Validate
 
-`hooks/scripts/validate.sh`를 실행해 OKF 노드의 frontmatter 필드와 내부 링크를 검증하고 결과를 보고한다.
+플러그인의 `hooks/scripts/validate.sh`를 실행해 OKF 노드의 frontmatter 필드와 내부 링크를 검증하고 결과를 보고한다.
 
 ## 실행 흐름
 
@@ -19,17 +19,18 @@ allowed-tools: [Bash]
 
 ## 단계 2: validate.sh 실행
 
-`hooks/scripts/validate.sh`에 단계 1에서 결정한 경로를 인자로 넘겨 실행한다.
+플러그인의 `hooks/scripts/validate.sh`에 단계 1에서 결정한 경로(디렉토리나 파일 하나)를 인자로 넘겨 실행한다.
 
 ```bash
-TARGET="${1:-docs/knowledge}"
-bash hooks/scripts/validate.sh "$TARGET"
+TARGET="$ARGUMENTS"
+TARGET="${TARGET:-docs/knowledge}"
+bash "${CLAUDE_PLUGIN_ROOT}/hooks/scripts/validate.sh" "$TARGET"
 ```
 
 스크립트가 없으면 오류를 보고하고 중단한다.
 
 ```bash
-[ -f hooks/scripts/validate.sh ] || echo "ERROR: hooks/scripts/validate.sh 없음"
+[ -f "${CLAUDE_PLUGIN_ROOT}/hooks/scripts/validate.sh" ] || echo "ERROR: 플러그인의 hooks/scripts/validate.sh 없음"
 ```
 
 ---

@@ -109,6 +109,8 @@ grep -rl "service-a" "$WIKI_DIR/"
 # inbound 링크 0개인 파일 일괄 탐색 (하위 디렉토리 포함)
 while IFS= read -r f; do
   name=$(basename "$f" .md)
+  # frontmatter 없는 log.md는 노드가 아니라 /wiki-ingest의 변경 이력이다
+  [ "$name" = "log" ] && ! head -1 "$f" | grep -q '^---' && continue
   count=$(grep -rl "$name" "$WIKI_DIR/" | grep -v "^$f$" | wc -l | tr -d ' ')
   if [ "$count" -eq 0 ]; then echo "ORPHAN: $f"; fi
 done < <(find "$WIKI_DIR" -name "*.md" -not -name "_INDEX.md")
@@ -139,7 +141,7 @@ case "$WIKI_DIR" in ""|/) echo "ERROR: 점검 경로를 확인할 수 없음 ($W
 # 관계 섹션의 링크 대상 파일 존재 여부 확인
 # (이 절차는 wiki-lint skill과 동기화 대상)
 grep -rh '\[.*\](\.\/.*\.md)' "$WIKI_DIR/" \
-  | grep -oE '\(\.\/[A-Za-z0-9_-]+\.md\)' \
+  | grep -oE '\(\.\/[^)]+\.md\)' \
   | sed -E 's/\(\.\/([^)]+)\)/\1/' | sort -u \
   | while read -r target; do
       [ -f "$WIKI_DIR/$target" ] || echo "MISSING: $target"
