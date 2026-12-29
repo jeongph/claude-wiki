@@ -223,6 +223,57 @@ test_preserves_user_node_named_index() {
   fi
 }
 
+# --- 테스트 10: /wiki-ingest가 만드는 log.md는 노드 목록에 넣지 않는다 ---
+test_excludes_change_log() {
+  local dir="$WORK/case10/docs/knowledge"
+  mkdir -p "$dir"
+  printf '## [2026-01-05] 노드 추가\n' > "$dir/log.md"
+  printf -- '---\ntype: Concept\n---\n\n# 노드\n' > "$dir/node.md"
+
+  bash "$SCRIPT" "$dir" >/dev/null 2>&1
+
+  if grep -qF '(./log.md)' "$dir/_INDEX.md"; then
+    nope "변경 이력: log.md가 노드 목록에 들어감"
+  else
+    ok "변경 이력: log.md를 노드 목록에서 제외"
+  fi
+
+  # frontmatter가 있으면 type이 빠졌어도 사용자가 만든 노드다 (validate.sh와 같은 기준)
+  printf -- '---\ntitle: 로그 정책\n---\n\n# 로그\n' > "$dir/log.md"
+  bash "$SCRIPT" "$dir" >/dev/null 2>&1
+  if grep -qF '(./log.md)' "$dir/_INDEX.md"; then
+    ok "변경 이력: 사용자가 만든 log.md 노드는 유지"
+  else
+    nope "변경 이력: 사용자가 만든 log.md 노드가 목록에서 빠짐"
+  fi
+}
+
+# --- 테스트 11: 설명에 있는 |가 표의 칸을 나누지 않는다 ---
+test_escapes_pipe_in_description() {
+  local dir="$WORK/case11/docs/knowledge"
+  mkdir -p "$dir"
+  printf -- '---\ntype: Concept\ndescription: a|b 와 c\\|d\n---\n\n# 노드\n' > "$dir/node.md"
+
+  bash "$SCRIPT" "$dir" >/dev/null 2>&1
+
+  if grep -qF '| [node](./node.md) | Concept | a\|b 와 c\|d |' "$dir/_INDEX.md"; then
+    ok "설명의 |: 표 안에서 이스케이프"
+  else
+    nope "설명의 |: 표가 깨짐"
+    grep '^| \[' "$dir/_INDEX.md" | sed 's/^/       /'
+  fi
+
+  # wiki-enrichment 양식의 "# Product | Infra | …" 주석을 남긴 노드
+  printf -- '---\ntype: Product  # Product | Infra | Tool\ndescription: d\n---\n\n# 노드\n' > "$dir/node.md"
+  bash "$SCRIPT" "$dir" >/dev/null 2>&1
+  if grep -qF '| [node](./node.md) | Product | d |' "$dir/_INDEX.md"; then
+    ok "type의 YAML 주석: 표에 넣지 않음"
+  else
+    nope "type의 YAML 주석: 표가 깨짐"
+    grep '^| \[' "$dir/_INDEX.md" | sed 's/^/       /'
+  fi
+}
+
 printf 'update-index.sh 회귀 테스트\n'
 test_locale_independent_output
 test_idempotent
@@ -232,6 +283,8 @@ test_history_has_no_index
 test_history_leaves_existing_files
 test_migrates_legacy_index
 test_preserves_user_node_named_index
+test_excludes_change_log
+test_escapes_pipe_in_description
 
 printf '\n통과 %d · 실패 %d\n' "$pass" "$fail"
 [ "$fail" -eq 0 ]
